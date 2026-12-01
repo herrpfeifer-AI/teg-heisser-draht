@@ -54,13 +54,63 @@ export function createBench(host, opts = {}){
     for (const w of st.cables) E.push({ id:w.id, type:'wire', a:w.a, b:w.b });
     return E;
   }
+  // Schaltplan: Leitungen rechtwinklig verlegen. Unter mehreren Wegen wird der gewählt, der
+  // nicht durch ein Schaltzeichen führt, nicht auf einer anderen Leitung liegt und kurz ist.
+  let schRoutes = {};
+  const BOX = { bat:{x:40,y:48}, lamp:{x:38,y:38}, toggle:{x:42,y:34} };
+  function schRoute(w, others){
+    const A = tpos(w.a), B = tpos(w.b); if (!A || !B) return null;
+    const S = 30, dA = Math.sign(A.x - A.c.x) || 1, dB = Math.sign(B.x - B.c.x) || 1;
+    const A1 = { x: A.x + dA * S, y: A.y }, B1 = { x: B.x + dB * S, y: B.y };
+    const boxes = st.comps.map(c => { const b = BOX[c.type] || {x:40,y:40}; return { x0:c.x - b.x, x1:c.x + b.x, y0:c.y - b.y, y1:c.y + b.y }; });
+    const xs = new Set([A1.x, B1.x, (A1.x + B1.x) / 2]), ys = new Set([A1.y, B1.y, (A1.y + B1.y) / 2]);
+    for (const b of boxes){ xs.add(b.x0 - 34); xs.add(b.x1 + 34); ys.add(b.y0 - 34); ys.add(b.y1 + 34); }
+    const cands = [[A1, { x: B1.x, y: A1.y }, B1], [A1, { x: A1.x, y: B1.y }, B1]];
+    for (const x of xs) cands.push([A1, { x, y: A1.y }, { x, y: B1.y }, B1]);
+    for (const y of ys){ cands.push([A1, { x: A1.x, y }, { x: B1.x, y }, B1]);
+      for (const x of xs) cands.push([A1, { x: A1.x, y }, { x, y }, { x, y: B1.y }, B1], [A1, { x, y: A1.y }, { x, y }, { x: B1.x, y }, B1]); }
+    const segsOf = pts => { const r = []; for (let i = 1; i < pts.length; i++) r.push([pts[i - 1], pts[i]]); return r; };
+    const hitBox = (p, q, b) => { const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), y0 = Math.min(p.y, q.y), y1 = Math.max(p.y, q.y); return x1 > b.x0 && x0 < b.x1 && y1 > b.y0 && y0 < b.y1; };
+    const overlap = (p, q, r, t) => { // gleich ausgerichtet und zu nah beieinander
+      const h1 = Math.abs(p.y - q.y) < 1, h2 = Math.abs(r.y - t.y) < 1, v1 = Math.abs(p.x - q.x) < 1, v2 = Math.abs(r.x - t.x) < 1;
+      if (h1 && h2 && Math.abs(p.y - r.y) < 14) return Math.max(0, Math.min(Math.max(p.x, q.x), Math.max(r.x, t.x)) - Math.max(Math.min(p.x, q.x), Math.min(r.x, t.x)));
+      if (v1 && v2 && Math.abs(p.x - r.x) < 14) return Math.max(0, Math.min(Math.max(p.y, q.y), Math.max(r.y, t.y)) - Math.max(Math.min(p.y, q.y), Math.min(r.y, t.y)));
+      return 0;
+    };
+    const cross = (p, q, r, t) => { const h = Math.abs(p.y - q.y) < 1 ? [p, q, r, t] : [r, t, p, q]; const [a, b, c, d] = h;
+      if (!(Math.abs(a.y - b.y) < 1 && Math.abs(c.x - d.x) < 1)) return 0;
+      return c.x > Math.min(a.x, b.x) + 1 && c.x < Math.max(a.x, b.x) - 1 && a.y > Math.min(c.y, d.y) + 1 && a.y < Math.max(c.y, d.y) - 1 ? 1 : 0; };
+    let best = null, bestScore = Infinity;
+    for (const c of cands){
+      const pts = c.filter((p, i) => i === 0 || Math.abs(p.x - c[i - 1].x) + Math.abs(p.y - c[i - 1].y) > 0.5);
+      if (pts.some(p => p.x < 8 || p.x > W - 8 || p.y < 8 || p.y > H - 8)) continue;
+      // nicht über den eigenen Anschluss-Stummel zurücklaufen
+      if (pts.length > 1 && Math.abs(pts[1].y - A1.y) < 1 && Math.sign(pts[1].x - A1.x) === -dA) continue;
+      if (pts.length > 1 && Math.abs(pts[pts.length - 2].y - B1.y) < 1 && Math.sign(pts[pts.length - 2].x - B1.x) === -dB) continue;
+      // Stummel aus dem Anschluss dürfen nicht zurück durch das eigene Zeichen laufen
+      const all = [A, ...pts, B], segs = segsOf(all);
+      let sc = 0;
+      for (const [p, q] of segs){ sc += Math.abs(p.x - q.x) + Math.abs(p.y - q.y); for (const b of boxes) if (hitBox(p, q, b)) sc += 5000; for (const o of others) for (const [r, t] of o){ const ov = overlap(p, q, r, t); if (ov > 0) sc += 2000 + ov * 10; sc += cross(p, q, r, t) * 400; } }
+      for (let i = 0; i < segs.length; i++) for (let j = i + 2; j < segs.length; j++){ if (overlap(...segs[i], ...segs[j]) > 0) sc += 2000; sc += cross(...segs[i], ...segs[j]) * 400; }
+      sc += (segs.length - 1) * 25;
+      if (sc < bestScore){ bestScore = sc; best = all; }
+    }
+    return best;
+  }
+  function routeAll(){
+    // erst der Reihe nach, dann jede Leitung mit Blick auf alle anderen nochmals verlegen
+    schRoutes = {}; const segs = r => r.slice(1).map((p, i) => [r[i], p]);
+    for (const w of st.cables){ const r = schRoute(w, Object.values(schRoutes).map(segs)); if (r) schRoutes[w.id] = r; }
+    for (let pass = 0; pass < 3; pass++) for (const w of st.cables){
+      const others = st.cables.filter(o => o.id !== w.id && schRoutes[o.id]).map(o => segs(schRoutes[o.id]));
+      const r = schRoute(w, others); if (r) schRoutes[w.id] = r;
+    }
+  }
   function cablePath(w){
     const A = tpos(w.a), B = tpos(w.b); if (!A || !B) return '';
     if (SCH){ // gerade Linien wie mit dem Lineal
-      const sx = P => Math.sign(P.x - P.c.x) || 1;
-      const a1 = A.x + sx(A) * 28, b1 = B.x + sx(B) * 28;
-      if (Math.abs(A.y - B.y) < 2) return `M${A.x} ${A.y} L${B.x} ${B.y}`;
-      return `M${A.x} ${A.y} L${a1} ${A.y} L${a1} ${B.y} L${B.x} ${B.y}`;
+      const r = schRoutes[w.id] || schRoute(w, []);
+      return r ? 'M' + r.map(p => `${Math.round(p.x)} ${Math.round(p.y)}`).join(' L') : '';
     }
     const dir = (P) => { const dx = P.x - P.c.x, dy = P.y - P.c.y; const l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; };
     const da = dir(A), db = dir(B); const k = Math.max(60, Math.min(160, Math.hypot(A.x - B.x, A.y - B.y) * 0.45));
@@ -68,6 +118,7 @@ export function createBench(host, opts = {}){
   }
   function render(){
     res = solve(edges());
+    if (SCH) routeAll();
     let s = '';
     // Kabel
     for (const w of st.cables){

@@ -37,7 +37,7 @@
   function zeige() {
     var u = null;
     try { u = sessionStorage.getItem('schapp-zurueck'); } catch (e) { /* egal */ }
-    var an = !!u && OK.test(u) && lehrerteil();
+    var an = !!u && OK.test(u) && lehrerteil() && !document.querySelector('[data-lehrerkopf]'); // Kopfzeile mit «\u2039 Schapp» vorhanden -> kein zweiter Knopf
     if (an && !a) {
       a = document.createElement('a');
       a.href = u;
@@ -52,4 +52,5 @@
   if (document.body) zeige(); else document.addEventListener('DOMContentLoaded', zeige);
   window.addEventListener('hashchange', zeige);
   window.addEventListener('popstate', zeige);
+  setInterval(zeige, 1000);
 })();

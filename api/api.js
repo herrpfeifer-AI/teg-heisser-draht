@@ -339,7 +339,8 @@ export default async function handler(req, res){
         await saveClass(c); return res.json({ ok:true, settings:c.settings });
       }
       if (a === 't.pause'){
-        c.pause = body.on ? { on:true, t:Date.now(), msg: String(body.msg || '').slice(0, 120) } : null;
+        const min = Math.min(Math.max(Number(body.minutes) || 0, 0), 120);
+        c.pause = body.on ? { on:true, t:Date.now(), ...(min ? { until: Date.now() + min * 60000 } : {}), msg: String(body.msg || '').slice(0, 120) } : null;
         await saveClass(c); return res.json({ ok:true, pause:c.pause });
       }
       if (a === 't.addStudents'){

@@ -5,6 +5,7 @@ import * as posten from './posten.js';
 import * as vertiefen from './vertiefen.js';
 import * as games from './games.js';
 import { lehrer } from './lehrer.js';
+import { zurueckZumLehrerbereich } from './lehrerkopf.js';
 
 const app = document.getElementById('app');
 // Zeichnungs-Vorrat für <use>
@@ -89,6 +90,7 @@ function logout(){
 }
 // Vorschau für Eltern (Link aus der Schapp: …?vorschau=1): alle Stationen offen, nichts wird gespeichert – auch nicht im Browser
 function startVorschau(){
+  zurueckZumLehrerbereich();
   const q0 = new URLSearchParams(location.search);
   store.vorschau = true; store.mode = 'simple'; store.token = null; store.name = ''; loadLocal();
   const bar = document.createElement('div');

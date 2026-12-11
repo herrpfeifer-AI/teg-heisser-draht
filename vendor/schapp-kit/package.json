@@ -1,0 +1,37 @@
+{
+  "name": "schapp-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./ausweis": {
+      "types": "./dist/ausweis.d.ts",
+      "default": "./dist/ausweis.js"
+    },
+    "./aktiv": {
+      "types": "./dist/aktiv.d.ts",
+      "default": "./dist/aktiv.js"
+    },
+    "./freeze": {
+      "types": "./dist/freeze.d.ts",
+      "default": "./dist/freeze.js"
+    },
+    "./note": {
+      "types": "./dist/note.d.ts",
+      "default": "./dist/note.js"
+    },
+    "./typen": {
+      "types": "./dist/typen.d.ts",
+      "default": "./dist/typen.js"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

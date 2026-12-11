@@ -2,8 +2,8 @@ import { createHmac as _hmacAusweis, timingSafeEqual as _tseAusweis } from 'node
 // Heisser Draht – API (eine Funktion, Aktionen per JSON-Body)
 import crypto from 'node:crypto';
 import { SEED_VERSION, SEED_CLASSES } from '../lib/seed.js';
-import { schappAktiv } from '../lib/schapp-aktiv.js';
-import { lpAusweisOk } from '../lib/lp-ausweis.js';
+import { schappAktiv } from 'schapp-kit';
+import { lpAusweisOk } from 'schapp-kit';
 
 const SECRET = process.env.SESSION_SECRET || 'dev-secret';
 const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD || '';
